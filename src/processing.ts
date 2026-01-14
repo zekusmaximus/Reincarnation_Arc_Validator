@@ -6,19 +6,23 @@ function splitIntoChapters(text: string): string[] {
   return chapters.slice(1); // Remove empty first part
 }
 
+// Helper to escape regex special characters
+function escapeRegex(string: string): string {
+  return string.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
 // Phase 1: Flaw-to-Defense Mapping
-function processPhase1(input: InputData): Phase1Output {
-  const { manuscript_text, incarnation_metadata } = input;
-  const chapters = splitIntoChapters(manuscript_text);
+function processPhase1(chapters: string[], metadata: InputData['incarnation_metadata']): Phase1Output {
   const output: Phase1Output = {};
 
-  incarnation_metadata.historical_incarnations.forEach((inc, index) => {
-    const prevInc = index > 0 ? incarnation_metadata.historical_incarnations[index - 1] : null;
+  metadata.historical_incarnations.forEach((inc, index) => {
+    const prevInc = index > 0 ? metadata.historical_incarnations[index - 1] : null;
     const prevDeath = prevInc ? prevInc.death_trigger : 'Initial incarnation';
 
-    // Mock analysis: look for flaw mentions in chapters
+    // Analysis: look for flaw mentions in chapters
     const incChapters = inc.chapters.map(ch => chapters[ch - 1] || '').join(' ');
-    const flawMentions = (incChapters.match(new RegExp(inc.core_flaw, 'gi')) || []).length;
+    const escapedFlaw = escapeRegex(inc.core_flaw);
+    const flawMentions = (incChapters.match(new RegExp(escapedFlaw, 'gi')) || []).length;
 
     output[inc.name] = {
       previous_death: prevDeath,
@@ -38,13 +42,12 @@ function processPhase1(input: InputData): Phase1Output {
 }
 
 // Phase 2: Overcorrection Detector
-function processPhase2(input: InputData): Phase2Output {
-  const { incarnation_metadata } = input;
+function processPhase2(metadata: InputData['incarnation_metadata']): Phase2Output {
   const output: Phase2Output = {};
 
-  for (let i = 0; i < incarnation_metadata.historical_incarnations.length - 1; i++) {
-    const inc1 = incarnation_metadata.historical_incarnations[i];
-    const inc2 = incarnation_metadata.historical_incarnations[i + 1];
+  for (let i = 0; i < metadata.historical_incarnations.length - 1; i++) {
+    const inc1 = metadata.historical_incarnations[i];
+    const inc2 = metadata.historical_incarnations[i + 1];
     const cascade = `${inc1.name}→${inc2.name}`;
 
     output[cascade] = {
@@ -62,25 +65,44 @@ function processPhase2(input: InputData): Phase2Output {
 }
 
 // Phase 3: Agency Moment Locator
-function processPhase3(input: InputData): Phase3Output {
-  const { manuscript_text, incarnation_metadata } = input;
-  const chapters = splitIntoChapters(manuscript_text);
+function processPhase3(chapters: string[], metadata: InputData['incarnation_metadata']): Phase3Output {
   const output: Phase3Output = {};
 
-  incarnation_metadata.historical_incarnations.forEach((inc) => {
-    const incChapters = inc.chapters.map(ch => chapters[ch - 1] || '').join(' ');
+  metadata.historical_incarnations.forEach((inc) => {
+    const moments: any[] = [];
     const agencyKeywords = ['remember', 'recognize', 'resist', 'wisdom', 'choice'];
-    const agencyCount = agencyKeywords.reduce((count, keyword) => {
-      return count + (incChapters.match(new RegExp(keyword, 'gi')) || []).length;
-    }, 0);
+    
+    inc.chapters.forEach((chNum) => {
+      const chapterText = chapters[chNum - 1] || '';
+      agencyKeywords.forEach((keyword) => {
+        const escapedKeyword = escapeRegex(keyword);
+        const regex = new RegExp(escapedKeyword, 'gi');
+        let match;
+        while ((match = regex.exec(chapterText)) !== null) {
+          // Find context (sentence or paragraph)
+          const start = Math.max(0, match.index - 50);
+          const end = Math.min(chapterText.length, match.index + 100);
+          const context = chapterText.substring(start, end).trim();
+
+          moments.push({
+            chapter: chNum,
+            paragraph: `...${context}...`,
+            description: `Keyword "${keyword}" detected`,
+            type: keyword === 'wisdom' || keyword === 'recognize' ? 'Wisdom' : (keyword === 'remember' ? 'Recognition' : 'Resistance'),
+            evidence: match[0],
+            efficacy: 'Partial',
+          });
+        }
+      });
+    });
 
     output[inc.name] = {
       name: inc.name,
       chapters: inc.chapters,
-      agency_moments: [], // Mock: empty for now
-      agency_frequency: `${agencyCount} per ${inc.chapters.length} chapters`,
-      accumulation_pattern: agencyCount > 0 ? 'Yes' : 'No',
-      flags: agencyCount === 0 ? ['No agency moments detected'] : [],
+      agency_moments: moments,
+      agency_frequency: `${moments.length} per ${inc.chapters.length} chapters`,
+      accumulation_pattern: moments.length > 0 ? 'Yes' : 'No',
+      flags: moments.length === 0 ? ['No agency moments detected'] : [],
     };
   });
 
@@ -88,10 +110,8 @@ function processPhase3(input: InputData): Phase3Output {
 }
 
 // Phase 4: Thematic Escalation Auditor
-function processPhase4(input: InputData): Phase4Output {
-  const { manuscript_text, incarnation_metadata } = input;
-  const chapters = splitIntoChapters(manuscript_text);
-  const scorecard: EscalationScorecard[] = incarnation_metadata.historical_incarnations.map((inc, index) => {
+function processPhase4(chapters: string[], metadata: InputData['incarnation_metadata']): Phase4Output {
+  const scorecard: EscalationScorecard[] = metadata.historical_incarnations.map((inc, index) => {
     const incChapters = inc.chapters.map(ch => chapters[ch - 1] || '').join(' ');
     const avgLength = incChapters.length / inc.chapters.length;
 
@@ -123,10 +143,12 @@ function generateHotspots(phase1: Phase1Output, phase3: Phase3Output): RevisionH
 
   Object.entries(phase1).forEach(([inc, data]) => {
     if (data.connection_strength === 'WEAK') {
+      const chapterStr = data.current_flaw_manifestation.core_scene.replace('Chapter ', '');
+      const chapterNum = parseInt(chapterStr) || 1;
       hotspots.push({
         priority: 'HIGH',
         incarnation: inc,
-        chapter: 1, // Mock
+        chapter: chapterNum,
         problem: data.flag_if_weak,
         suggestion: data.suggested_revision,
         example_revision: 'Add explicit connection to previous death',
@@ -151,10 +173,13 @@ function generateHotspots(phase1: Phase1Output, phase3: Phase3Output): RevisionH
 }
 
 export function processManuscript(input: InputData): ProcessingResults {
-  const phase1 = processPhase1(input);
-  const phase2 = processPhase2(input);
-  const phase3 = processPhase3(input);
-  const phase4 = processPhase4(input);
+  const chapters = splitIntoChapters(input.manuscript_text);
+  const metadata = input.incarnation_metadata;
+
+  const phase1 = processPhase1(chapters, metadata);
+  const phase2 = processPhase2(metadata);
+  const phase3 = processPhase3(chapters, metadata);
+  const phase4 = processPhase4(chapters, metadata);
   const hotspots = generateHotspots(phase1, phase3);
 
   return {

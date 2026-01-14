@@ -14,13 +14,18 @@ export default function Home() {
   const [results, setResults] = useState<ProcessingResults | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  const validateMetadata = (metadata: any): string | null => {
+  const validateMetadata = (metadata: any, totalChapters: number): string | null => {
     if (!metadata.title || typeof metadata.title !== 'string') return 'Title is required and must be a string';
     if (!metadata.protagonist_soul_name || typeof metadata.protagonist_soul_name !== 'string') return 'Protagonist soul name is required';
     if (!metadata.historical_incarnations || !Array.isArray(metadata.historical_incarnations)) return 'Historical incarnations must be an array';
     for (const inc of metadata.historical_incarnations) {
       if (!inc.name || !inc.chapters || !Array.isArray(inc.chapters) || !inc.core_flaw || !inc.death_trigger || !inc.lesson_failed) {
         return `Incarnation ${inc.name || 'unknown'} missing required fields`;
+      }
+      for (const ch of inc.chapters) {
+        if (typeof ch !== 'number' || ch < 1 || ch > totalChapters) {
+          return `Incarnation ${inc.name} references invalid chapter: ${ch}. (Manuscript has ${totalChapters} chapters detected)`;
+        }
       }
     }
     return null;
@@ -31,7 +36,12 @@ export default function Home() {
     setError(null);
     try {
       const metadata = JSON.parse(metadataJson);
-      const validationError = validateMetadata(metadata);
+      
+      // Preliminary chapter split to validate metadata against
+      const chapters = manuscriptText.split(/\bChapter\s+\d+/i).slice(1);
+      const totalChapters = chapters.length;
+
+      const validationError = validateMetadata(metadata, totalChapters);
       if (validationError) {
         setError(validationError);
         return;
