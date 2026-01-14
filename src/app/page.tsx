@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { InputData, ProcessingResults } from '../types';
-import { processManuscript } from '../processing';
+import { processManuscript, splitIntoChapters } from '../processing';
 import Dashboard from '../components/Dashboard';
 import DetailedReport from '../components/DetailedReport';
 import CSVExport from '../components/CSVExport';
@@ -14,17 +14,25 @@ export default function Home() {
   const [results, setResults] = useState<ProcessingResults | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  const validateMetadata = (metadata: any, totalChapters: number): string | null => {
+  const isRecord = (value: unknown): value is Record<string, unknown> =>
+    typeof value === 'object' && value !== null;
+
+  const validateMetadata = (metadata: unknown, totalChapters: number): string | null => {
+    if (!isRecord(metadata)) return 'Metadata must be an object';
     if (!metadata.title || typeof metadata.title !== 'string') return 'Title is required and must be a string';
     if (!metadata.protagonist_soul_name || typeof metadata.protagonist_soul_name !== 'string') return 'Protagonist soul name is required';
-    if (!metadata.historical_incarnations || !Array.isArray(metadata.historical_incarnations)) return 'Historical incarnations must be an array';
-    for (const inc of metadata.historical_incarnations) {
-      if (!inc.name || !inc.chapters || !Array.isArray(inc.chapters) || !inc.core_flaw || !inc.death_trigger || !inc.lesson_failed) {
-        return `Incarnation ${inc.name || 'unknown'} missing required fields`;
+    if (!Array.isArray(metadata.historical_incarnations)) return 'Historical incarnations must be an array';
+    for (const incRaw of metadata.historical_incarnations) {
+      if (!isRecord(incRaw)) return 'Incarnation entries must be objects';
+      if (!incRaw.name || !incRaw.chapters || !Array.isArray(incRaw.chapters) || !incRaw.core_flaw || !incRaw.death_trigger || !incRaw.lesson_failed) {
+        return `Incarnation ${typeof incRaw.name === 'string' ? incRaw.name : 'unknown'} missing required fields`;
       }
-      for (const ch of inc.chapters) {
+      if (incRaw.chapters.length === 0) {
+        return `Incarnation ${incRaw.name} must reference at least one chapter`;
+      }
+      for (const ch of incRaw.chapters) {
         if (typeof ch !== 'number' || ch < 1 || ch > totalChapters) {
-          return `Incarnation ${inc.name} references invalid chapter: ${ch}. (Manuscript has ${totalChapters} chapters detected)`;
+          return `Incarnation ${incRaw.name} references invalid chapter: ${ch}. (Manuscript has ${totalChapters} chapters detected)`;
         }
       }
     }
@@ -38,7 +46,7 @@ export default function Home() {
       const metadata = JSON.parse(metadataJson);
       
       // Preliminary chapter split to validate metadata against
-      const chapters = manuscriptText.split(/\bChapter\s+\d+/i).slice(1);
+      const chapters = splitIntoChapters(manuscriptText);
       const totalChapters = chapters.length;
 
       const validationError = validateMetadata(metadata, totalChapters);
@@ -52,7 +60,7 @@ export default function Home() {
       };
       const processedResults = processManuscript(input);
       setResults(processedResults);
-    } catch (err) {
+    } catch {
       setError('Invalid JSON in metadata');
     }
   };

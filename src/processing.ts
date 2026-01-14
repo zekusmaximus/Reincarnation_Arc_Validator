@@ -1,7 +1,7 @@
-import { InputData, ProcessingResults, Phase1Output, Phase2Output, Phase3Output, Phase4Output, RevisionHotspot, EscalationScorecard } from './types';
+import { InputData, ProcessingResults, Phase1Output, Phase2Output, Phase3Output, Phase4Output, RevisionHotspot, EscalationScorecard, AgencyMoment } from './types';
 
 // Helper to split manuscript into chapters
-function splitIntoChapters(text: string): string[] {
+export function splitIntoChapters(text: string): string[] {
   const chapters = text.split(/\bChapter\s+\d+/i);
   return chapters.slice(1); // Remove empty first part
 }
@@ -69,7 +69,7 @@ function processPhase3(chapters: string[], metadata: InputData['incarnation_meta
   const output: Phase3Output = {};
 
   metadata.historical_incarnations.forEach((inc) => {
-    const moments: any[] = [];
+    const moments: AgencyMoment[] = [];
     const agencyKeywords = ['remember', 'recognize', 'resist', 'wisdom', 'choice'];
     
     inc.chapters.forEach((chNum) => {
@@ -113,7 +113,7 @@ function processPhase3(chapters: string[], metadata: InputData['incarnation_meta
 function processPhase4(chapters: string[], metadata: InputData['incarnation_metadata']): Phase4Output {
   const scorecard: EscalationScorecard[] = metadata.historical_incarnations.map((inc, index) => {
     const incChapters = inc.chapters.map(ch => chapters[ch - 1] || '').join(' ');
-    const avgLength = incChapters.length / inc.chapters.length;
+    const avgLength = inc.chapters.length === 0 ? 0 : incChapters.length / inc.chapters.length;
 
     return {
       incarnation: inc.name,

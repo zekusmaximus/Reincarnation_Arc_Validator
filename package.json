@@ -4,9 +4,9 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
-    "build": "bun build",
+    "build": "next build",
     "start": "next start",
-    "lint": "bun lint",
+    "lint": "next lint",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {

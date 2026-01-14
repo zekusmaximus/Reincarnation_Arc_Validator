@@ -1,3 +1,4 @@
+import { useMemo } from 'react';
 import { ProcessingResults } from '../types';
 
 interface DetailedReportProps {
@@ -5,7 +6,7 @@ interface DetailedReportProps {
 }
 
 export default function DetailedReport({ results }: DetailedReportProps) {
-  const generateMarkdown = () => {
+  const markdown = useMemo(() => {
     let md = `# Reincarnation Arc Validation Report\n\n`;
 
     md += `## Phase 1: Flaw-to-Defense Mapping\n\n`;
@@ -57,12 +58,12 @@ export default function DetailedReport({ results }: DetailedReportProps) {
     });
 
     return md;
-  };
+  }, [results]);
 
   return (
     <div className="p-8">
       <h2 className="text-2xl font-bold mb-6">Detailed Report</h2>
-      <pre className="whitespace-pre-wrap bg-gray-100 p-4 rounded">{generateMarkdown()}</pre>
+      <pre className="whitespace-pre-wrap bg-gray-100 p-4 rounded">{markdown}</pre>
     </div>
   );
 }

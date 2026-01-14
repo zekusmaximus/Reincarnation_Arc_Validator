@@ -1,3 +1,4 @@
+import { useMemo } from 'react';
 import { ProcessingResults } from '../types';
 import Papa from 'papaparse';
 
@@ -6,7 +7,7 @@ interface CSVExportProps {
 }
 
 export default function CSVExport({ results }: CSVExportProps) {
-  const generateCSV = () => {
+  const csv = useMemo(() => {
     const data = Object.entries(results.phase1).map(([inc, phase1Data]) => {
       const phase3Data = results.phase3[inc];
       const escalation = results.phase4.escalation_scorecard.find(s => s.incarnation === inc);
@@ -24,10 +25,9 @@ export default function CSVExport({ results }: CSVExportProps) {
     });
 
     return Papa.unparse(data);
-  };
+  }, [results]);
 
   const downloadCSV = () => {
-    const csv = generateCSV();
     const blob = new Blob([csv], { type: 'text/csv' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -46,7 +46,7 @@ export default function CSVExport({ results }: CSVExportProps) {
       >
         Download CSV Summary
       </button>
-      <pre className="mt-4 bg-gray-100 p-4 rounded text-sm overflow-x-auto">{generateCSV()}</pre>
+      <pre className="mt-4 bg-gray-100 p-4 rounded text-sm overflow-x-auto">{csv}</pre>
     </div>
   );
 }
