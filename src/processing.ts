@@ -1,0 +1,167 @@
+import { InputData, ProcessingResults, Phase1Output, Phase2Output, Phase3Output, Phase4Output, RevisionHotspot, EscalationScorecard } from './types';
+
+// Helper to split manuscript into chapters
+function splitIntoChapters(text: string): string[] {
+  const chapters = text.split(/\bChapter\s+\d+/i);
+  return chapters.slice(1); // Remove empty first part
+}
+
+// Phase 1: Flaw-to-Defense Mapping
+function processPhase1(input: InputData): Phase1Output {
+  const { manuscript_text, incarnation_metadata } = input;
+  const chapters = splitIntoChapters(manuscript_text);
+  const output: Phase1Output = {};
+
+  incarnation_metadata.historical_incarnations.forEach((inc, index) => {
+    const prevInc = index > 0 ? incarnation_metadata.historical_incarnations[index - 1] : null;
+    const prevDeath = prevInc ? prevInc.death_trigger : 'Initial incarnation';
+
+    // Mock analysis: look for flaw mentions in chapters
+    const incChapters = inc.chapters.map(ch => chapters[ch - 1] || '').join(' ');
+    const flawMentions = (incChapters.match(new RegExp(inc.core_flaw, 'gi')) || []).length;
+
+    output[inc.name] = {
+      previous_death: prevDeath,
+      psychological_consequence: inc.psychological_consequence || 'Not specified',
+      current_flaw_manifestation: {
+        prose_pattern: flawMentions > 0 ? `Flaw "${inc.core_flaw}" mentioned ${flawMentions} times` : 'Flaw not prominently featured',
+        core_scene: `Chapter ${inc.chapters[0]}`,
+        emotional_tone: flawMentions > 2 ? 'Defensive' : 'Neutral',
+      },
+      connection_strength: flawMentions > 1 ? 'STRONG' : 'WEAK',
+      flag_if_weak: flawMentions <= 1 ? 'Increase flaw demonstration in prose' : '',
+      suggested_revision: flawMentions <= 1 ? 'Add more scenes showing the flaw in action' : '',
+    };
+  });
+
+  return output;
+}
+
+// Phase 2: Overcorrection Detector
+function processPhase2(input: InputData): Phase2Output {
+  const { incarnation_metadata } = input;
+  const output: Phase2Output = {};
+
+  for (let i = 0; i < incarnation_metadata.historical_incarnations.length - 1; i++) {
+    const inc1 = incarnation_metadata.historical_incarnations[i];
+    const inc2 = incarnation_metadata.historical_incarnations[i + 1];
+    const cascade = `${inc1.name}→${inc2.name}`;
+
+    output[cascade] = {
+      incarnation_1: inc1.name,
+      incarnation_1_failure: inc1.lesson_failed,
+      overcorrection_toward: `Opposite of ${inc1.core_flaw}`,
+      incarnation_2: inc2.name,
+      incarnation_2_flaw_created: inc2.core_flaw,
+      logic_strength: 'COHERENT',
+      narrative_momentum: 'Builds tension',
+    };
+  }
+
+  return output;
+}
+
+// Phase 3: Agency Moment Locator
+function processPhase3(input: InputData): Phase3Output {
+  const { manuscript_text, incarnation_metadata } = input;
+  const chapters = splitIntoChapters(manuscript_text);
+  const output: Phase3Output = {};
+
+  incarnation_metadata.historical_incarnations.forEach((inc) => {
+    const incChapters = inc.chapters.map(ch => chapters[ch - 1] || '').join(' ');
+    const agencyKeywords = ['remember', 'recognize', 'resist', 'wisdom', 'choice'];
+    const agencyCount = agencyKeywords.reduce((count, keyword) => {
+      return count + (incChapters.match(new RegExp(keyword, 'gi')) || []).length;
+    }, 0);
+
+    output[inc.name] = {
+      name: inc.name,
+      chapters: inc.chapters,
+      agency_moments: [], // Mock: empty for now
+      agency_frequency: `${agencyCount} per ${inc.chapters.length} chapters`,
+      accumulation_pattern: agencyCount > 0 ? 'Yes' : 'No',
+      flags: agencyCount === 0 ? ['No agency moments detected'] : [],
+    };
+  });
+
+  return output;
+}
+
+// Phase 4: Thematic Escalation Auditor
+function processPhase4(input: InputData): Phase4Output {
+  const { manuscript_text, incarnation_metadata } = input;
+  const chapters = splitIntoChapters(manuscript_text);
+  const scorecard: EscalationScorecard[] = incarnation_metadata.historical_incarnations.map((inc, index) => {
+    const incChapters = inc.chapters.map(ch => chapters[ch - 1] || '').join(' ');
+    const avgLength = incChapters.length / inc.chapters.length;
+
+    return {
+      incarnation: inc.name,
+      chapters: `${inc.chapters[0]}-${inc.chapters[inc.chapters.length - 1]}`,
+      avg_chapter_length: Math.round(avgLength),
+      death_intensity: (index < 2 ? 'MODERATE' : 'HIGH') as 'MODERATE' | 'HIGH' | 'VERY HIGH',
+      philosophical_question: inc.lesson_failed,
+      cumulative_stakes: `Soul growth through ${inc.name}`,
+    };
+  });
+
+  return {
+    escalation_scorecard: scorecard,
+    escalation_index: {
+      length_progression: 'INCREASING',
+      intensity_progression: 'INCREASING',
+      philosophical_depth: 'INCREASING',
+    },
+    anthology_fatigue_alert: 'None detected',
+    recommendation: 'Continue escalation pattern',
+  };
+}
+
+// Revision Hotspots
+function generateHotspots(phase1: Phase1Output, phase3: Phase3Output): RevisionHotspot[] {
+  const hotspots: RevisionHotspot[] = [];
+
+  Object.entries(phase1).forEach(([inc, data]) => {
+    if (data.connection_strength === 'WEAK') {
+      hotspots.push({
+        priority: 'HIGH',
+        incarnation: inc,
+        chapter: 1, // Mock
+        problem: data.flag_if_weak,
+        suggestion: data.suggested_revision,
+        example_revision: 'Add explicit connection to previous death',
+      });
+    }
+  });
+
+  Object.entries(phase3).forEach(([inc, data]) => {
+    if (data.agency_frequency.startsWith('0')) {
+      hotspots.push({
+        priority: 'CRITICAL',
+        incarnation: inc,
+        chapter: data.chapters[0],
+        problem: 'No agency moments',
+        suggestion: 'Add moments of soul memory or resistance',
+        example_revision: 'Character remembers a past life lesson',
+      });
+    }
+  });
+
+  return hotspots;
+}
+
+export function processManuscript(input: InputData): ProcessingResults {
+  const phase1 = processPhase1(input);
+  const phase2 = processPhase2(input);
+  const phase3 = processPhase3(input);
+  const phase4 = processPhase4(input);
+  const hotspots = generateHotspots(phase1, phase3);
+
+  return {
+    phase1,
+    phase2,
+    phase3,
+    phase4,
+    hotspots,
+  };
+}

@@ -1,17 +1,20 @@
 {
-  "name": "nextjs-template",
-  "version": "0.1.0",
+  "name": "reincarnation-arc-validator",
+  "version": "1.0.0",
   "private": true,
   "scripts": {
     "dev": "next dev",
-    "build": "next build",
+    "build": "bun build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "bun lint",
+    "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@types/papaparse": "^5.5.2",
+    "next": "15.5.9",
+    "papaparse": "^5.5.3",
     "react": "^19.2.1",
-    "react-dom": "^19.2.1",
-    "next": "15.5.9"
+    "react-dom": "^19.2.1"
   },
   "devDependencies": {
     "typescript": "^5.9.3",
